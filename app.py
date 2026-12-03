@@ -145,6 +145,20 @@ st.markdown(
         line-height: 1;
         transform: rotate(12deg);
     }
+    [data-testid="stBaseButton-primary"] {
+        color: #ffffff !important;
+        background: linear-gradient(100deg, #e6007e, #7629bf);
+        border: 0;
+        border-radius: 999px;
+        box-shadow: 0 7px 18px rgba(181, 18, 123, 0.2);
+        transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    [data-testid="stBaseButton-primary"]:hover {
+        color: #ffffff !important;
+        background: linear-gradient(100deg, #cf006f, #6420a8);
+        box-shadow: 0 10px 24px rgba(181, 18, 123, 0.28);
+        transform: translateY(-2px);
+    }
     [data-testid="stMetric"] {
         background: linear-gradient(145deg, #ffffff, #fff3fa);
         border: 1px solid #ff8fc7;
@@ -184,20 +198,23 @@ st.html(
     """
     <style>
     @keyframes sparkle-burst {
-        0% { opacity: 0; transform: scale(0.35) rotate(-20deg); }
-        25% { opacity: 1; }
-        100% { opacity: 0; transform: scale(1.35) translateY(-20px) rotate(25deg); }
+        0% { opacity: 0; transform: scale(0.25) rotate(-20deg); }
+        20% { opacity: 1; }
+        100% {
+            opacity: 0;
+            transform: translate(var(--sparkle-x), var(--sparkle-y)) scale(0.7) rotate(35deg);
+        }
     }
     .cell-explorer-sparkle {
         position: fixed;
         z-index: 999999;
         pointer-events: none;
-        font-size: 1.35rem;
+        font-size: 1.6rem;
         line-height: 1;
-        animation: sparkle-burst 750ms ease-out forwards;
+        animation: sparkle-burst 1100ms ease-out forwards;
     }
     @media (prefers-reduced-motion: reduce) {
-        .cell-explorer-sparkle { animation-duration: 250ms; }
+        .cell-explorer-sparkle { animation-duration: 300ms; }
     }
     </style>
     <script>
@@ -205,19 +222,36 @@ st.html(
         if (window.cellExplorerSparklesInstalled) return;
         window.cellExplorerSparklesInstalled = true;
         document.addEventListener("click", (event) => {
-            const sparkle = document.createElement("span");
-            sparkle.className = "cell-explorer-sparkle";
-            sparkle.textContent = ["✨", "💖", "✦"][Math.floor(Math.random() * 3)];
-            sparkle.style.left = `${event.clientX}px`;
-            sparkle.style.top = `${event.clientY}px`;
-            document.body.appendChild(sparkle);
-            window.setTimeout(() => sparkle.remove(), 800);
+            const bounds = event.target.getBoundingClientRect();
+            const x = event.clientX || bounds.left + bounds.width / 2;
+            const y = event.clientY || bounds.top + bounds.height / 2;
+            const sparkles = ["✨", "💖", "✦", "🌸", "⭐", "💫"];
+            for (let index = 0; index < sparkles.length; index += 1) {
+                const angle = (index / sparkles.length) * Math.PI * 2;
+                const sparkle = document.createElement("span");
+                sparkle.className = "cell-explorer-sparkle";
+                sparkle.textContent = sparkles[index];
+                sparkle.style.left = `${x}px`;
+                sparkle.style.top = `${y}px`;
+                sparkle.style.setProperty("--sparkle-x", `${Math.cos(angle) * 48}px`);
+                sparkle.style.setProperty("--sparkle-y", `${Math.sin(angle) * 48}px`);
+                document.body.appendChild(sparkle);
+                window.setTimeout(() => sparkle.remove(), 1200);
+            }
         });
     })();
     </script>
     """,
     unsafe_allow_javascript=True,
 )
+
+sparkle_col, hint_col = st.columns([1, 3])
+with sparkle_col:
+    if st.button("Make it sparkle ✨", type="primary"):
+        st.balloons()
+        st.toast("A little extra sparkle for you!", icon="💖")
+with hint_col:
+    st.caption("Click the button for a celebration, or try the diagnosis filter to explore the charts.")
 
 try:
     data = load_data()
