@@ -1,0 +1,4 @@
+result_type,measurement,grouping_column,group,count,mean,standard_deviation,comparison,mean_difference_malignant_minus_benign,t_statistic,degrees_of_freedom,p_value,test_method,notes
+group_summary,radius_mean,diagnosis,Benign (B),357,12.146524,1.780512,,,,,,Welch two-sided independent-samples t-test,
+group_summary,radius_mean,diagnosis,Malignant (M),212,17.462830,3.203971,,,,,,Welch two-sided independent-samples t-test,
+test_result,radius_mean,diagnosis,,,,,Malignant (M) minus Benign (B),5.316306,22.208798,289.71274,1.68445912596e-64,Welch two-sided independent-samples t-test,The p-value assumes no true difference in population means; it is not the probability the null is true and does not establish cause or clinical usefulness.

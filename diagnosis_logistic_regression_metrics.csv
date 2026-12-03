@@ -1,0 +1,19 @@
+metric,value,plain_english_note
+target,diagnosis,Categorical target; logistic regression used.
+predictors,radius_mean; texture_mean; perimeter_mean; area_mean; smoothness_mean; compactness_mean; concavity_mean; concave_points_mean; symmetry_mean; fractal_dimension_mean; radius_se; texture_se; perimeter_se; area_se; smoothness_se; compactness_se; concavity_se; concave_points_se; symmetry_se; fractal_dimension_se; radius_worst; texture_worst; perimeter_worst; area_worst; smoothness_worst; compactness_worst; concavity_worst; concave_points_worst; symmetry_worst; fractal_dimension_worst,All 30 numeric measurement columns; id excluded.
+train_test_split,80% train / 20% test,Stratified by diagnosis; random seed 42.
+train_rows,455,Used to fit the model.
+test_rows,114,Held out during fitting and used for evaluation.
+scaling,StandardScaler in pipeline,Scaling was fit only on training data.
+accuracy,0.964912,Share of test diagnoses predicted correctly.
+error_rate,0.035088,Share of test diagnoses predicted incorrectly.
+balanced_accuracy,0.957341,Average recall across the two diagnosis classes.
+malignant_precision,0.975000,"Of test records predicted malignant, share actually malignant."
+malignant_recall,0.928571,"Of test records actually malignant, share detected as malignant."
+malignant_f1,0.951220,Combined summary of malignant precision and recall.
+roc_auc,0.996032,How well scores rank malignant cases above benign cases; 1 is perfect ranking.
+true_benign_predicted_benign,71,Confusion matrix count.
+true_benign_predicted_malignant,1,False-positive count.
+true_malignant_predicted_benign,3,False-negative count.
+true_malignant_predicted_malignant,39,Confusion matrix count.
+r_squared,Not applicable,"R-squared is for regression on numeric outcomes, not this categorical target."
