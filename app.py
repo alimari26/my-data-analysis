@@ -1,7 +1,7 @@
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 
@@ -285,16 +285,72 @@ diagnosis_filter = st.selectbox(
     help="This filter updates the numbers and both charts below.",
 )
 
-if diagnosis_filter == "All diagnoses":
-    selected = data
-else:
-    selected = data[data["diagnosis"] == diagnosis_filter]
+measurement_columns = COLUMNS[2:]
+histogram_col, x_axis_col, y_axis_col = st.columns(3)
+with histogram_col:
+    histogram_measurement = st.selectbox(
+        "Histogram measurement",
+        measurement_columns,
+        index=measurement_columns.index("radius_mean"),
+        format_func=lambda column: column.replace("_", " ").title(),
+    )
+with x_axis_col:
+    x_measurement = st.selectbox(
+        "Scatterplot horizontal axis",
+        measurement_columns,
+        index=measurement_columns.index("radius_mean"),
+        format_func=lambda column: column.replace("_", " ").title(),
+    )
+with y_axis_col:
+    y_measurement = st.selectbox(
+        "Scatterplot vertical axis",
+        measurement_columns,
+        index=measurement_columns.index("area_mean"),
+        format_func=lambda column: column.replace("_", " ").title(),
+    )
+
+with st.expander("Narrow by average radius or area"):
+    radius_filter_col, area_filter_col = st.columns(2)
+    with radius_filter_col:
+        radius_range = st.slider(
+            "Average radius range",
+            min_value=float(data["radius_mean"].min()),
+            max_value=float(data["radius_mean"].max()),
+            value=(float(data["radius_mean"].min()), float(data["radius_mean"].max())),
+            step=0.1,
+            format="%.1f",
+        )
+    with area_filter_col:
+        area_range = st.slider(
+            "Average area range",
+            min_value=float(data["area_mean"].min()),
+            max_value=float(data["area_mean"].max()),
+            value=(float(data["area_mean"].min()), float(data["area_mean"].max())),
+            step=1.0,
+            format="%.1f",
+        )
+
+selected = data
+if diagnosis_filter != "All diagnoses":
+    selected = selected[selected["diagnosis"] == diagnosis_filter]
+selected = selected[
+    selected["radius_mean"].between(*radius_range)
+    & selected["area_mean"].between(*area_range)
+]
 
 st.subheader("Your snapshot")
 count_col, radius_col, area_col = st.columns(3)
 count_col.metric("Samples shown", f"{len(selected):,}")
-radius_col.metric("Average radius_mean", f"{selected['radius_mean'].mean():.2f}")
-area_col.metric("Average area_mean", f"{selected['area_mean'].mean():.1f}")
+radius_col.metric(
+    "Average radius_mean",
+    f"{selected['radius_mean'].mean():.2f}" if not selected.empty else "—",
+)
+area_col.metric(
+    "Average area_mean",
+    f"{selected['area_mean'].mean():.1f}" if not selected.empty else "—",
+)
+if selected.empty:
+    st.warning("No samples match these filters. Widen a range to see charts.")
 st.caption(
     "These averages describe only the samples selected above; the file does not list measurement units."
 )
@@ -304,78 +360,159 @@ hist_col, scatter_col = st.columns(2)
 
 with hist_col:
     with st.container(border=True):
-        st.subheader("Radius at a glance")
-        st.caption("Bars show sample counts; the dashed line marks the median.")
-        hist_fig, hist_ax = plt.subplots(figsize=(5.4, 3.2))
-        hist_fig.patch.set_facecolor("#fffafd")
-        hist_ax.set_facecolor("#fffafd")
-        hist_ax.hist(
-            selected["radius_mean"],
-            bins=30,
-            color="#ec168f",
-            edgecolor="#fffafd",
-            linewidth=1.2,
+        st.subheader(f"Distribution of {histogram_measurement.replace('_', ' ')}")
+        st.caption("Hover over bars for counts; drag to zoom and double-click to reset.")
+        median_value = selected[histogram_measurement].median()
+        hist_fig = go.Figure(
+            go.Histogram(
+                x=selected[histogram_measurement],
+                nbinsx=30,
+                marker={"color": "#ec168f", "line": {"color": "#fffafd", "width": 1}},
+                hovertemplate=(
+                    f"{histogram_measurement.replace('_', ' ').title()}: %{{x}}"
+                    "<br>Samples in range: %{y}<extra></extra>"
+                ),
+            )
         )
-        median_radius = selected["radius_mean"].median()
-        hist_ax.axvline(
-            median_radius,
-            color="#6b21a8",
-            linestyle="--",
-            linewidth=1.7,
-            label=f"Median: {median_radius:.2f}",
+        if not selected.empty:
+            hist_fig.add_vline(
+                x=median_value,
+                line_dash="dash",
+                line_color="#6b21a8",
+                annotation_text=f"Median {median_value:.3g}",
+                annotation_position="top",
+            )
+        hist_fig.update_layout(
+            height=330,
+            margin={"l": 35, "r": 18, "t": 35, "b": 45},
+            paper_bgcolor="#fffafd",
+            plot_bgcolor="#fffafd",
+            font={"color": "#351329"},
+            showlegend=False,
+            bargap=0.08,
+            dragmode="zoom",
         )
-        hist_ax.set_xlabel("Average cell radius", color="#351329", labelpad=7)
-        hist_ax.set_ylabel("Number of samples", color="#351329", labelpad=7)
-        hist_ax.tick_params(colors="#351329", labelsize=8)
-        hist_ax.grid(axis="y", color="#ffc1df", alpha=0.7, linewidth=0.8)
-        hist_ax.set_axisbelow(True)
-        for spine in hist_ax.spines.values():
-            spine.set_color("#f4a8cc")
-        hist_ax.legend(frameon=False, fontsize=8, labelcolor="#351329")
-        hist_fig.tight_layout()
-        st.pyplot(hist_fig, width="content")
-        plt.close(hist_fig)
+        hist_fig.update_xaxes(
+            title=histogram_measurement.replace("_", " ").title(),
+            gridcolor="#ffc1df",
+            zeroline=False,
+        )
+        hist_fig.update_yaxes(
+            title="Number of samples",
+            gridcolor="#ffc1df",
+            zeroline=False,
+        )
+        st.plotly_chart(
+            hist_fig,
+            width="stretch",
+            config={"displaylogo": False, "scrollZoom": True},
+            key="radius_histogram",
+        )
 
 with scatter_col:
     with st.container(border=True):
-        st.subheader("Size connection")
-        st.caption("Each dot is one sample; color shows its diagnosis.")
+        st.subheader(
+            f"{x_measurement.replace('_', ' ').title()} vs. "
+            f"{y_measurement.replace('_', ' ').title()}"
+        )
+        st.caption("Hover for details, click a dot to inspect it, or drag to zoom.")
         colors = {"Benign": "#e6007e", "Malignant": "#7b2cbf"}
-        scatter_fig, scatter_ax = plt.subplots(figsize=(5.4, 3.2))
-        scatter_fig.patch.set_facecolor("#fffafd")
-        scatter_ax.set_facecolor("#fffafd")
+        scatter_fig = go.Figure()
         for diagnosis in ["Benign", "Malignant"]:
             group = selected[selected["diagnosis"] == diagnosis]
             if not group.empty:
-                scatter_ax.scatter(
-                    group["radius_mean"],
-                    group["area_mean"],
-                    label=diagnosis,
-                    color=colors[diagnosis],
-                    marker="o" if diagnosis == "Benign" else "D",
-                    alpha=0.78,
-                    s=24,
-                    edgecolors="#fffafd",
-                    linewidths=0.35,
+                scatter_fig.add_trace(
+                    go.Scatter(
+                        x=group[x_measurement],
+                        y=group[y_measurement],
+                        mode="markers",
+                        name=diagnosis,
+                        customdata=group[
+                            ["id", "diagnosis", x_measurement, y_measurement]
+                        ].to_numpy(),
+                        marker={
+                            "color": colors[diagnosis],
+                            "symbol": "circle" if diagnosis == "Benign" else "diamond",
+                            "size": 8,
+                            "opacity": 0.8,
+                            "line": {"color": "#fffafd", "width": 1},
+                        },
+                        hovertemplate=(
+                            "Diagnosis: %{customdata[1]}<br>"
+                            "Sample ID: %{customdata[0]}<br>"
+                            f"{x_measurement.replace('_', ' ').title()}: %{{x:.4g}}<br>"
+                            f"{y_measurement.replace('_', ' ').title()}: %{{y:.4g}}"
+                            "<extra></extra>"
+                        ),
+                    )
                 )
-        scatter_ax.set_xlabel("Average cell radius", color="#351329", labelpad=7)
-        scatter_ax.set_ylabel("Average cell area", color="#351329", labelpad=7)
-        scatter_ax.tick_params(colors="#351329")
-        scatter_ax.set_axisbelow(True)
-        scatter_ax.legend(
-            title="Diagnosis",
-            facecolor="#fffafd",
-            edgecolor="#ff9dcc",
-            labelcolor="#351329",
-            fontsize=8,
-            title_fontsize=8,
+        scatter_fig.update_layout(
+            height=330,
+            margin={"l": 35, "r": 18, "t": 35, "b": 45},
+            paper_bgcolor="#fffafd",
+            plot_bgcolor="#fffafd",
+            font={"color": "#351329"},
+            legend={
+                "title": "Diagnosis",
+                "bgcolor": "rgba(255,255,255,0.8)",
+                "bordercolor": "#ff9dcc",
+                "borderwidth": 1,
+            },
+            dragmode="zoom",
+            clickmode="event+select",
         )
-        scatter_ax.grid(color="#ffc1df", alpha=0.7, linewidth=0.8)
-        for spine in scatter_ax.spines.values():
-            spine.set_color("#f4a8cc")
-        scatter_fig.tight_layout()
-        st.pyplot(scatter_fig, width="content")
-        plt.close(scatter_fig)
+        scatter_fig.update_xaxes(
+            title=x_measurement.replace("_", " ").title(),
+            gridcolor="#ffc1df",
+            zeroline=False,
+        )
+        scatter_fig.update_yaxes(
+            title=y_measurement.replace("_", " ").title(),
+            gridcolor="#ffc1df",
+            zeroline=False,
+        )
+        scatter_chart_key = (
+            f"scatter_{diagnosis_filter.replace(' ', '_')}_{x_measurement}_{y_measurement}_"
+            f"{radius_range[0]:.2f}_{radius_range[1]:.2f}_"
+            f"{area_range[0]:.1f}_{area_range[1]:.1f}"
+        )
+        scatter_event = st.plotly_chart(
+            scatter_fig,
+            width="stretch",
+            config={"displaylogo": False, "scrollZoom": True},
+            key=scatter_chart_key,
+            on_select="rerun",
+            selection_mode="points",
+        )
+
+selected_points = scatter_event.selection.points
+if selected_points:
+    sample_id = str(selected_points[0]["customdata"][0])
+    sample_rows = selected[selected["id"] == sample_id]
+    if not sample_rows.empty:
+        sample = sample_rows.iloc[0]
+        st.subheader(f"Sample {sample_id} details")
+        detail_cols = st.columns(3)
+        detail_cols[0].metric("Diagnosis", sample["diagnosis"])
+        detail_cols[1].metric(
+            x_measurement.replace("_", " ").title(),
+            f"{sample[x_measurement]:.4g}",
+        )
+        detail_cols[2].metric(
+            y_measurement.replace("_", " ").title(),
+            f"{sample[y_measurement]:.4g}",
+        )
+        with st.expander("See all measurement values for this sample"):
+            sample_measurements = pd.DataFrame(
+                {
+                    "Measurement": [
+                        column.replace("_", " ").title()
+                        for column in measurement_columns
+                    ],
+                    "Value": [sample[column] for column in measurement_columns],
+                }
+            )
+            st.dataframe(sample_measurements, hide_index=True, width="stretch")
 
 st.caption(
     "Patterns in this dataset do not show that a measurement causes a diagnosis or predict what will happen for an individual."
